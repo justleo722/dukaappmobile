@@ -1,3 +1,5 @@
+import 'package:dukaapp/core/services/offline_queue.dart';
+import 'package:dukaapp/core/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:dukaapp/shared/widgets/idle_logout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +33,10 @@ class DukaApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
+    // Offline queue: start watching the connection and report syncs.
+    ref.watch(connectivityServiceProvider);
+    ref.watch(apiServiceProvider);
+    OfflineQueue.instance.notify ??= (message, {bool isError = false}) => showAppToast(message, isError: isError);
 
     return ScreenUtilInit(
       designSize: const Size(375, 812),

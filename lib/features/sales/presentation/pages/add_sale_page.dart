@@ -739,10 +739,12 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ok
-            ? (_isEditing ? s.saleUpdatedSuccessfully : s.saleSavedSuccessfully)
-            : (res['message']?.toString() ?? s.failedToSaveSale)),
-        backgroundColor: ok ? AppColors.success : AppColors.danger,
+        content: Text(res['offline'] == true
+            ? (res['message']?.toString() ?? 'Saved offline')
+            : ok
+                ? (_isEditing ? s.saleUpdatedSuccessfully : s.saleSavedSuccessfully)
+                : (res['message']?.toString() ?? s.failedToSaveSale)),
+        backgroundColor: res['offline'] == true ? const Color(0xFFD97706) : (ok ? AppColors.success : AppColors.danger),
       ));
       if (ok) {
         // Refresh sales list and stock so real-time data shows immediately

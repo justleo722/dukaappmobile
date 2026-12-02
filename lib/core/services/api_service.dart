@@ -30,6 +30,8 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:dukaapp/core/network/api_client.dart';
+import 'package:dukaapp/core/network/api_exception.dart';
+import 'package:dukaapp/core/services/offline_queue.dart';
 import 'package:dukaapp/core/config/api_config.dart';
 import 'package:dukaapp/core/services/api_endpoints.dart';
 
@@ -180,11 +182,11 @@ class ApiService {
 
   /// Stock-in: receive new inventory (purchase from supplier).
   Future<Map<String, dynamic>> postStockRestockCreate(Map<String, dynamic> body) =>
-      _post(ApiEndpoints.postStockRestockCreate, body);
+      _postOrQueue(ApiEndpoints.postStockRestockCreate, body, 'Restock');
 
   /// Direct stock balance adjustment.
   Future<Map<String, dynamic>> postStockRestockBalance(Map<String, dynamic> body) =>
-      _post(ApiEndpoints.postStockRestockBalance, body);
+      _postOrQueue(ApiEndpoints.postStockRestockBalance, body, 'Stock adjustment');
 
   /// Update product details (name, price, category, barcode, …).
   Future<Map<String, dynamic>> postStockProductUpdate(Map<String, dynamic> body) =>
@@ -305,7 +307,7 @@ class ApiService {
 
   /// Create a new sale. Body: {items:[{product_id, qty, price}], payment_mode, customer_id?, …}
   Future<Map<String, dynamic>> postSalesAdd(Map<String, dynamic> body) =>
-      _post(ApiEndpoints.postSalesAdd, body);
+      _postOrQueue(ApiEndpoints.postSalesAdd, body, 'Sale');
 
   /// Update an existing sale.
   Future<Map<String, dynamic>> postSalesUpdate(Map<String, dynamic> body) =>
@@ -313,7 +315,7 @@ class ApiService {
 
   /// Add a partial / full payment to a credit sale.
   Future<Map<String, dynamic>> postSalesAddPayment(Map<String, dynamic> body) =>
-      _post(ApiEndpoints.postSalesAddPayment, body);
+      _postOrQueue(ApiEndpoints.postSalesAddPayment, body, 'Sale payment');
 
   /// Soft-delete a sale record.
   Future<Map<String, dynamic>> postSalesDeleteRecord(Map<String, dynamic> body) =>
@@ -375,7 +377,7 @@ class ApiService {
 
   /// Record a new expense. Body: {account_id, amount, date?, note?}
   Future<Map<String, dynamic>> postCashflowAddExpense(Map<String, dynamic> body) =>
-      _post(ApiEndpoints.postCashflowAddExpense, body);
+      _postOrQueue(ApiEndpoints.postCashflowAddExpense, body, 'Expense');
 
   /// Delete an expense entry.
   Future<Map<String, dynamic>> postCashflowDeleteExpense(Map<String, dynamic> body) =>
@@ -419,7 +421,7 @@ class ApiService {
 
   /// Add a cash-in or cash-out fund entry. Body: {account_id, amount, type:'in'|'out', …}
   Future<Map<String, dynamic>> postCashflowAddFund(Map<String, dynamic> body) =>
-      _post(ApiEndpoints.postCashflowAddFund, body);
+      _postOrQueue(ApiEndpoints.postCashflowAddFund, body, 'Cash in');
 
   /// Cashflow aggregated report.
   Future<Response> getReportCashflow({String? from, String? to}) =>
@@ -734,7 +736,7 @@ class ApiService {
       _post(ApiEndpoints.postMfRawMaterialSave, body);
 
   Future<Map<String, dynamic>> postMfRawMaterialRestock(Map<String, dynamic> body) =>
-      _post(ApiEndpoints.postMfRawMaterialRestock, body);
+      _postOrQueue(ApiEndpoints.postMfRawMaterialRestock, body, 'Raw material restock');
 
   Future<Map<String, dynamic>> postMfRawMaterialAdjust(Map<String, dynamic> body) =>
       _post(ApiEndpoints.postMfRawMaterialAdjust, body);
@@ -972,6 +974,29 @@ class ApiService {
     );
     return _body(response);
   }
+
+  /// Everyday actions: when there is no connection they are kept in the
+  /// offline queue (sent later, see OfflineQueue) instead of failing. Every
+  /// call gets a client_request_id so the server records it once even if it
+  /// is sent again.
+  Future<Map<String, dynamic>> _postOrQueue(String path, Map<String, dynamic> body, String label) async {
+    final withId = Map<String, dynamic>.from(body);
+    withId.putIfAbsent('client_request_id',
+        () => '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${Object().hashCode.toRadixString(36)}');
+    try {
+      return await _post(path, withId);
+    } on ApiException catch (e) {
+      // No connection, or it timed out (it may still have arrived: the server
+      // recognises the client_request_id when the queue sends it again).
+      if (e is NetworkException || e is TimeoutException) {
+        return OfflineQueue.instance.add(path, withId, label: label);
+      }
+      rethrow;
+    }
+  }
+
+  /// Sends one queued action (used by OfflineQueue.flush).
+  Future<Map<String, dynamic>> sendQueued(String path, Map<String, dynamic> body) => _post(path, body);
 
   /// Encodes a form key for `application/x-www-form-urlencoded`.
   /// Percent-encodes everything EXCEPT `[` and `]` so that PHP's built-in

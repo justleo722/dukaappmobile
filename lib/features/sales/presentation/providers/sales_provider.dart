@@ -43,8 +43,11 @@ class SalesNotifier extends AsyncNotifier<SalesState> {
   }
 
   Future<void> refresh() async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(_load);
+    // Offline / failed refresh: keep the list that is on screen.
+    final previous = state;
+    if (!previous.hasValue) state = const AsyncValue.loading();
+    final next = await AsyncValue.guard(_load);
+    state = (next.hasError && previous.hasValue) ? previous : next;
   }
 }
 
@@ -80,8 +83,11 @@ class OrdersNotifier extends AsyncNotifier<OrdersState> {
   }
 
   Future<void> refresh() async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(_load);
+    // Offline / failed refresh: keep the list that is on screen.
+    final previous = state;
+    if (!previous.hasValue) state = const AsyncValue.loading();
+    final next = await AsyncValue.guard(_load);
+    state = (next.hasError && previous.hasValue) ? previous : next;
   }
 }
 
@@ -117,8 +123,11 @@ class InvoicesNotifier extends AsyncNotifier<InvoicesState> {
   }
 
   Future<void> refresh() async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(_load);
+    // Offline / failed refresh: keep the list that is on screen.
+    final previous = state;
+    if (!previous.hasValue) state = const AsyncValue.loading();
+    final next = await AsyncValue.guard(_load);
+    state = (next.hasError && previous.hasValue) ? previous : next;
   }
 }
 

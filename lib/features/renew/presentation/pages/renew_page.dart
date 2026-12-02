@@ -1,3 +1,4 @@
+import 'package:dukaapp/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -228,6 +229,7 @@ class _RenewPageState extends ConsumerState<RenewPage> {
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    _buildDaysLeftBanner(),
                     Text(
                       'Choose a subscription package',
                       style: AppTypography.bodyLarge.copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
@@ -353,6 +355,36 @@ class _RenewPageState extends ConsumerState<RenewPage> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Days left before the subscription (or trial) ends.
+  Widget _buildDaysLeftBanner() {
+    final user = ref.watch(dashboardProvider).valueOrNull?.sessionUser;
+    if (user == null) return const SizedBox.shrink();
+    final days = user.remainingDays;
+    final color = !user.isActive || days <= 3
+        ? AppColors.danger
+        : (days <= 7 ? const Color(0xFFD97706) : AppColors.success);
+    final text = user.isActive
+        ? '${user.isTrial ? 'Trial: ' : (user.package.isNotEmpty ? '${user.package}: ' : '')}${user.daysLeftText}'
+            '${user.endDate.isNotEmpty ? ' · ends ${user.endDate}' : ''}'
+        : 'Subscription expired. Choose a plan below to restore access.';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(children: [
+        Icon(user.isActive ? Icons.event_available_rounded : Icons.event_busy_rounded, color: color),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(text, style: AppTypography.bodyMedium.copyWith(color: color, fontWeight: FontWeight.w600)),
+        ),
+      ]),
     );
   }
 }

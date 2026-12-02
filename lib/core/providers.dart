@@ -1,3 +1,4 @@
+import 'package:dukaapp/core/services/offline_queue.dart';
 import 'package:dukaapp/core/services/push_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dukaapp/core/l10n/app_strings.dart';
@@ -38,7 +39,15 @@ final cacheManagerProvider = Provider<CacheManager>((ref) {
 
 final connectivityServiceProvider = Provider<ConnectivityService>((ref) {
   final service = ConnectivityService();
-  ref.onDispose(() => service.dispose());
+  // Back online: send what was saved offline.
+  service.startListening();
+  final sub = service.connectivityStream.listen((online) {
+    if (online) OfflineQueue.instance.flush();
+  });
+  ref.onDispose(() {
+    sub.cancel();
+    service.dispose();
+  });
   return service;
 });
 
@@ -49,7 +58,9 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 });
 
 final apiServiceProvider = Provider<ApiService>((ref) {
-  return ApiService(ref.watch(apiClientProvider));
+  final service = ApiService(ref.watch(apiClientProvider));
+  OfflineQueue.instance.sender = service.sendQueued;
+  return service;
 });
 
 /// The singleton LocalDatabase instance.

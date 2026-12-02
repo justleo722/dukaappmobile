@@ -31,7 +31,20 @@ class SessionUserModel {
     required this.subscriptionStatus,
     required this.remainingDays,
     required this.permissions,
+    this.package = '',
+    this.endDate = '',
   });
+
+  /// Plan name ("Trial", package name) and the day it ends (yyyy-MM-dd).
+  final String package;
+  final String endDate;
+
+  bool get isTrial => package.toLowerCase() == 'trial';
+
+  /// "29 days left" / "1 day left" (or "Expired").
+  String get daysLeftText => !isActive
+      ? 'Expired'
+      : (remainingDays == 1 ? '1 day left' : '$remainingDays days left');
 
   final int roleId;
   final String role; // "owner" or "team"
@@ -95,6 +108,8 @@ class SessionUserModel {
     'currency'            : currency,
     'subscription_status' : subscriptionStatus,
     'remaining_days'      : remainingDays,
+    'package'             : package,
+    'end_date'            : endDate,
     ...permissions.map((k, v) => MapEntry(k, v ? 1 : 0)),
   };
 
@@ -119,6 +134,13 @@ class SessionUserModel {
       subscriptionStatus: int.tryParse(json['subscription_status']?.toString() ?? '0') ?? 0,
       remainingDays: int.tryParse(json['remaining_days']?.toString() ?? '0') ?? 0,
       permissions: permissions,
+      package: json['package']?.toString() ?? '',
+      endDate: (json['end_date'] ??
+              ((json['package']?.toString().toLowerCase() == 'trial') ? json['trial_end'] : (json['to_date'] ?? json['trial_end'])) ??
+              '')
+          .toString()
+          .split(' ')
+          .first,
     );
   }
 }

@@ -16,7 +16,9 @@ class ApiConfig {
   static const Duration receiveTimeout = Duration(seconds: 30);
   static const Duration sendTimeout   = Duration(seconds: 30);
 
-  static bool enableLogging = true;
+  /// Request/response logging: debug builds only (printing every body —
+  /// the whole stock list — slows release builds down).
+  static bool enableLogging = !const bool.fromEnvironment('dart.vm.product');
 
   // Auth endpoints
   static const String authSignin = '$appApiBase/auth/signin';

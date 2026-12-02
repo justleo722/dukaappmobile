@@ -36,13 +36,17 @@ class StockNotifier extends AsyncNotifier<StockState> {
   }
 
   Future<void> refresh() async {
-    state = const AsyncLoading();
+    // Offline / failed refresh: keep the stock that is on screen (and cached),
+    // so selling can go on without a connection.
+    final previous = state;
+    if (!previous.hasValue) state = const AsyncLoading();
     final filter = ref.read(filterProvider);
     // Only apply date filter when it's not "all time" (avoid unnecessary filtering on first load)
     final from = filter.key == 'all_time' ? null : filter.from;
     final to   = filter.key == 'all_time' ? null : filter.to;
-    state = await AsyncValue.guard(
+    final next = await AsyncValue.guard(
       () => ref.read(stockRepositoryProvider).refresh(from: from, to: to),
     );
+    state = (next.hasError && previous.hasValue) ? previous : next;
   }
 }

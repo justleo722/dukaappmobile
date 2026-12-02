@@ -26,7 +26,12 @@ class SecureStorageService {
     return _prefs!;
   }
 
+  /// Token kept in memory: secure storage is slow on Android and every API
+  /// request asks for the token.
+  static String? _tokenCache;
+
   Future<void> saveToken(String token) async {
+    _tokenCache = token;
     try {
       await _storage.write(key: _tokenKey, value: token);
     } catch (_) {}
@@ -35,12 +40,13 @@ class SecureStorageService {
   }
 
   Future<String?> getToken() async {
+    if (_tokenCache != null && _tokenCache!.isNotEmpty) return _tokenCache;
     try {
       final token = await _storage.read(key: _tokenKey);
-      if (token != null && token.isNotEmpty) return token;
+      if (token != null && token.isNotEmpty) return _tokenCache = token;
     } catch (_) {}
     final prefs = await _getPrefs();
-    return prefs.getString(_tokenKey);
+    return _tokenCache = prefs.getString(_tokenKey);
   }
 
   Future<void> saveRefreshToken(String token) async {
@@ -153,6 +159,7 @@ class SecureStorageService {
   }
 
   Future<void> clearAll() async {
+    _tokenCache = null;
     try {
       await _storage.deleteAll();
     } catch (_) {}
@@ -166,6 +173,7 @@ class SecureStorageService {
   }
 
   Future<void> clearAuthData() async {
+    _tokenCache = null;
     try {
       await _storage.delete(key: _tokenKey);
       await _storage.delete(key: _refreshTokenKey);

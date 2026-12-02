@@ -1,3 +1,4 @@
+import 'package:dukaapp/core/services/offline_queue.dart';
 import 'dart:async';
 import 'package:dukaapp/core/services/push_service.dart';
 import 'dart:async';
@@ -49,6 +50,8 @@ class AuthRepository {
 
         if (result.shop != null) {
           await _secureStorage.saveActiveShop(result.shop!.toJson());
+          OfflineQueue.currentShopId = result.shop!.id?.toString() ?? '';
+          OfflineQueue.instance.start();
         }
 
         if (result.shops != null) {
@@ -115,6 +118,8 @@ class AuthRepository {
 
         if (result.shop != null) {
           await _secureStorage.saveActiveShop(result.shop!.toJson());
+          OfflineQueue.currentShopId = result.shop!.id?.toString() ?? '';
+          OfflineQueue.instance.start();
         }
 
         return result;
@@ -183,6 +188,8 @@ class AuthRepository {
 
         if (result.shop != null) {
           await _secureStorage.saveActiveShop(result.shop!.toJson());
+          OfflineQueue.currentShopId = result.shop!.id?.toString() ?? '';
+          OfflineQueue.instance.start();
         }
 
         // Restore saved shops list — prefer localStorage (fast), else fetch fresh
@@ -210,6 +217,8 @@ class AuthRepository {
               shopType: match.shopType ?? activeShop.shopType,
             );
             await _secureStorage.saveActiveShop(activeShop.toJson());
+            OfflineQueue.currentShopId = activeShop.id?.toString() ?? '';
+            OfflineQueue.instance.start();
           }
         }
 
@@ -323,6 +332,8 @@ class AuthRepository {
     // Persist the new active shop
     if (result.shop != null) {
       await _secureStorage.saveActiveShop(result.shop!.toJson());
+      OfflineQueue.currentShopId = result.shop!.id?.toString() ?? '';
+      OfflineQueue.instance.start();
     }
 
     // Re-save shops list if the server returned them
