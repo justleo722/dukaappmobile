@@ -1,3 +1,4 @@
+import 'dart:async';
 // features/stock/presentation/pages/manage_stock_page.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,8 +38,19 @@ class _ManageStockPageState extends ConsumerState<ManageStockPage> {
   /// Active filter pill: 'all' | 'out_of_stock' | 'to_expire' | 'expired' | 'low_stock'
   String _activeFilter = 'all';
 
+  // Search filters 1000+ products: wait until typing pauses.
+  Timer? _searchDebounce;
+
+  void _onSearchChanged() {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) setState(() {});
+    });
+  }
+
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -286,9 +298,12 @@ class _ManageStockPageState extends ConsumerState<ManageStockPage> {
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: () => ref.read(stockProvider.notifier).refresh(),
-                    child: SingleChildScrollView(
+                    // Slivers: product cards are built only as they scroll into
+                    // view (a shop with 1000+ products stays smooth).
+                    child: CustomScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      child: Column(
+                      slivers: [
+                        SliverToBoxAdapter(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const SizedBox(height: 12),
@@ -300,8 +315,11 @@ class _ManageStockPageState extends ConsumerState<ManageStockPage> {
                           const SizedBox(height: 16),
                           StockSearchField(
                             controller: _searchController,
-                            onChanged: (value) => setState(() {}),
-                            onClear: () => setState(() {}),
+                            onChanged: (_) => _onSearchChanged(),
+                            onClear: () {
+                              _searchDebounce?.cancel();
+                              setState(() {});
+                            },
                           ),
                           const SizedBox(height: 12),
                           StockCategorySwitch(
@@ -339,12 +357,12 @@ class _ManageStockPageState extends ConsumerState<ManageStockPage> {
                                   .toList(),
                               onCategoryTap: (cat) =>
                                   _navigateToCategory(cat, stock.products),
-                            )
-                          else
-                            _buildProductList(products),
-                          SizedBox(height: 24 + bottomPadding),
+                            ),
                         ],
-                      ),
+                        )),
+                        if (!_categoryMode) _buildProductList(products),
+                        SliverToBoxAdapter(child: SizedBox(height: 24 + bottomPadding)),
+                      ],
                     ),
                   ),
                 ),
@@ -573,8 +591,10 @@ class _ManageStockPageState extends ConsumerState<ManageStockPage> {
   }
 
   Widget _buildProductList(List<StockProduct> products) {
-    return Column(
-      children: products.map((product) {
+    return SliverList.builder(
+      itemCount: products.length,
+      itemBuilder: (context, index) {
+        final product = products[index];
         final id = product.productId;
         return StockProductCard(
           productName: product.name,
@@ -646,7 +666,7 @@ class _ManageStockPageState extends ConsumerState<ManageStockPage> {
           onAdjust: () => context.push('/adjust'),
           onDelete: () => _deleteProduct(product),
         );
-      }).toList(),
+      },
     );
   }
 
