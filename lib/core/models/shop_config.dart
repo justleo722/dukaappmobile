@@ -25,6 +25,8 @@ class ShopConfig {
   final bool enableOnlineStore;
   final bool enableReceiptMode;
   final bool enablePrinter;
+  /// Print the receipt by itself right after a sale is saved.
+  final bool printOnSave;
   final bool enableEfd;
   final bool enableBarcodeScanner;
   final bool enableFifoMode;
@@ -62,6 +64,7 @@ class ShopConfig {
     this.enableOnlineStore = false,
     this.enableReceiptMode = false,
     this.enablePrinter = false,
+    this.printOnSave = false,
     this.enableEfd = false,
     this.enableBarcodeScanner = false,
     this.enableFifoMode = false,
@@ -104,6 +107,7 @@ class ShopConfig {
       enableOnlineStore: _b(m['enable_online_store'], fallback: false),
       enableReceiptMode: _b(m['enable_receipt_mode'], fallback: false),
       enablePrinter: _b(m['enable_printer'], fallback: false),
+      printOnSave: _b(m['printer_silent_print'], fallback: false),
       enableEfd: _b(m['enable_efd'], fallback: false),
       enableBarcodeScanner: _b(m['enable_barcode_scanner'], fallback: false),
       enableFifoMode: _b(m['enable_fifo_mode'], fallback: false),
@@ -144,6 +148,7 @@ class ShopConfig {
     'enable_online_store': enableOnlineStore ? '1' : '0',
     'enable_receipt_mode': enableReceiptMode ? '1' : '0',
     'enable_printer': enablePrinter ? '1' : '0',
+    'printer_silent_print': printOnSave ? '1' : '0',
     'enable_efd': enableEfd ? '1' : '0',
     'enable_barcode_scanner': enableBarcodeScanner ? '1' : '0',
     'enable_fifo_mode': enableFifoMode ? '1' : '0',

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:dukaapp/core/services/receipt_printer_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dukaapp/features/auth/presentation/controllers/auth_controller.dart';
@@ -203,6 +205,7 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _discountController.dispose();
     _totalController.dispose();
@@ -264,11 +267,37 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
     return _finalAmount;
   }
 
+  // Search: the box shows each key at once; filtering 1000+ products waits
+  // until typing pauses, and its result is reused until the query changes.
+  Timer? _searchDebounce;
+  String _appliedQuery = '';
+  List<Map<String, dynamic>>? _filterCache;
+  String _filterCacheQuery = '';
+  List<Map<String, dynamic>>? _filterCacheSource;
+
+  void _onSearchChanged() {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      setState(() => _appliedQuery = _searchController.text.trim().toLowerCase());
+    });
+  }
+
+  void _applySearchNow() {
+    _searchDebounce?.cancel();
+    _appliedQuery = _searchController.text.trim().toLowerCase();
+  }
+
   /// Products matching the current search query (name or barcode).
   List<Map<String, dynamic>> get _filteredProducts {
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _appliedQuery;
     if (query.isEmpty) return _cachedAllProducts;
-    return _cachedAllProducts.where((p) {
+    if (_filterCache != null && _filterCacheQuery == query && identical(_filterCacheSource, _cachedAllProducts)) {
+      return _filterCache!;
+    }
+    _filterCacheQuery = query;
+    _filterCacheSource = _cachedAllProducts;
+    return _filterCache = _cachedAllProducts.where((p) {
       final name = (p['name']?.toString() ?? '').toLowerCase();
       final barcode = (p['barcode']?.toString() ?? '').toLowerCase();
       return name.contains(query) || barcode.contains(query);
@@ -465,6 +494,7 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
       final id = catalogProductId(product);
       setState(() {
         _searchController.clear();
+        _applySearchNow();
         _pinnedIds
           ..remove(id)
           ..add(id);
@@ -474,7 +504,10 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
         backgroundColor: AppColors.success,
       ));
     } else {
-      setState(() => _searchController.text = code);
+      setState(() {
+        _searchController.text = code;
+        _applySearchNow();
+      });
     }
   }
 
@@ -747,6 +780,8 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
         backgroundColor: res['offline'] == true ? const Color(0xFFD97706) : (ok ? AppColors.success : AppColors.danger),
       ));
       if (ok) {
+        // Print on Save: receipt straight to the Bluetooth printer.
+        _printReceiptIfOn(res);
         // Refresh sales list and stock so real-time data shows immediately
         ref.read(salesProvider.notifier).refresh();
         ref.read(stockProvider.notifier).refresh();
@@ -760,6 +795,53 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  /// Shop Settings → Custom Features → Enable Receipt Printer + Print on Save:
+  /// print this sale on the chosen Bluetooth printer (the sale is already saved;
+  /// a printing problem only shows a message).
+  Future<void> _printReceiptIfOn(Map<String, dynamic> res) async {
+    final cfg = ref.read(shopConfigProvider).valueOrNull;
+    if (cfg == null || !cfg.enablePrinter || !cfg.printOnSave) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final lines = _items.map((item) {
+      final qty = ((item['quantity'] ?? 1) as num).toDouble();
+      final price = _itemPrice(item).toDouble();
+      final net = (price * qty - _lineDiscount(item)).toDouble();
+      return ReceiptLine(name: (item['name'] ?? 'Item').toString(), quantity: qty, price: price, total: net);
+    }).toList();
+    final subtotal = lines.fold<double>(0, (sum, l) => sum + l.total);
+    final total = _effectiveTotal.toDouble();
+    final credit = _selectedPaymentType.toLowerCase() == 'credit';
+    final customer = _customers
+        .where((c) => c['id'] == _selectedCustomerId)
+        .map((c) => (c['name'] ?? '').toString())
+        .firstOrNull;
+    final saleId = (res['record_id'] ?? res['sale_id'] ?? '').toString();
+    final now = DateTime.now();
+    final ok = await ReceiptPrinterService.printReceipt(ReceiptData(
+      shopName: cfg.shopName.isNotEmpty ? cfg.shopName : (ref.read(authProvider).activeShop?.shopName ?? 'DukaApp'),
+      shopAddress: cfg.shopAddress,
+      shopPhone: cfg.shopPhone,
+      shopTin: cfg.shopTin,
+      receiptNumber: saleId.isEmpty ? (res['offline'] == true ? 'OFFLINE' : '') : 'RCP-$saleId',
+      date: '${_selectedDate.toIso8601String().split('T')[0]} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+      customer: customer ?? 'Walk-in',
+      cashier: ref.read(authProvider).user?.username ?? '',
+      paymentMode: _selectedPaymentType,
+      lines: lines,
+      subtotal: subtotal,
+      discount: (subtotal - total) > 0.009 ? subtotal - total : 0,
+      total: total,
+      paid: credit ? 0 : total,
+      message: cfg.receiptMessage,
+    ));
+    if (!ok) {
+      messenger.showSnackBar(SnackBar(
+        content: Text('Sale saved, but the receipt was not printed: ${ReceiptPrinterService.lastError}'),
+        backgroundColor: AppColors.danger,
+      ));
     }
   }
 
@@ -836,17 +918,7 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
                     const SizedBox(height: 12),
                     _buildItemsHeader(),
                     const SizedBox(height: 6),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildItemsList(),
-                            const SizedBox(height: 16),
-                          ],
-                        ),
-                      ),
-                    ),
+                    Expanded(child: _buildItemsList()),
                   ],
                 ),
               ),
@@ -1138,7 +1210,7 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
             child: TextField(
               controller: _searchController,
               style: AppTypography.bodyMedium,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => _onSearchChanged(),
               decoration: InputDecoration(
                 hintText: s.searchItemsScanBarcode,
                 hintStyle: AppTypography.bodyMedium.copyWith(
@@ -1151,7 +1223,10 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
           ),
           if (_searchController.text.isNotEmpty)
             GestureDetector(
-              onTap: () => setState(() => _searchController.clear()),
+              onTap: () => setState(() {
+                _searchController.clear();
+                _applySearchNow();
+              }),
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 4),
                 child: Icon(
@@ -1184,7 +1259,7 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
   }
 
   Widget _buildItemsHeader() {
-    final query = _searchController.text.trim();
+    final query = _appliedQuery;
     return Row(
       children: [
         Text(
@@ -1269,7 +1344,7 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
   Widget _buildItemsList() {
     final products = catalogPinFirst(_filteredProducts, _pinnedIds);
     if (products.isEmpty) {
-      return Container(
+      return SingleChildScrollView(child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
@@ -1287,10 +1362,13 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
             ),
           ],
         ),
-      );
+      ));
     }
-    return Column(
-      children: List.generate(products.length, (index) {
+    // Built as they scroll into view (1000+ products stay smooth).
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 16),
+      itemCount: products.length,
+      itemBuilder: (context, index) {
         final product = products[index];
         final existing = _items.firstWhere(
           (it) => it['product_id'] == product['product_id'],
@@ -1493,7 +1571,7 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
             ),
           ),
         );
-      }),
+      },
     );
   }
 

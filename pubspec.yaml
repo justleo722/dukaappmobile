@@ -1,7 +1,7 @@
 name: dukaapp
 description: "DukaApp - POS"
 publish_to: 'none'
-version: 1.2.5+125
+version: 1.2.6+126
 
 environment:
   sdk: ^3.12.2
@@ -47,7 +47,6 @@ dependencies:
   in_app_update: ^5.0.0
 
   # Biometric authentication
-  local_auth: ^2.3.0
 
   # Utilities
   intl: ^0.19.0
@@ -75,6 +74,8 @@ dependencies:
   geocoding: ^5.0.1
   firebase_core: ^5.2.0
   firebase_messaging: ^17.1.0
+  print_bluetooth_thermal: ^1.2.5
+  esc_pos_utils_plus: ^2.0.4
 
 
 dev_dependencies:

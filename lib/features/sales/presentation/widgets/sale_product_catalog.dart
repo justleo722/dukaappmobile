@@ -99,12 +99,16 @@ class SaleProductCatalog extends StatefulWidget {
 class _SaleProductCatalogState extends State<SaleProductCatalog> {
   final Map<String, TextEditingController> _priceControllers = {};
   final Map<String, TextEditingController> _qtyControllers = {};
+  static const _pageSize = 60;
+  int _limit = _pageSize;
 
   @override
   void didUpdateWidget(covariant SaleProductCatalog oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Prices are kept per mode, so re-point the price fields when it flips.
     if (oldWidget.isWholesale != widget.isWholesale) _syncPriceControllers();
+    // A new search result starts again from the first page.
+    if (oldWidget.products.length != widget.products.length) _limit = _pageSize;
     // The cart may have been changed by the page (barcode scan, edit prefill).
     for (final id in _qtyControllers.keys) {
       _syncQty(id);
@@ -372,9 +376,21 @@ class _SaleProductCatalogState extends State<SaleProductCatalog> {
         ),
       );
     }
+    // Big shops: draw the first products only; "Show more" and the search
+    // box reach the rest (all 1000+ rows at once froze typing).
+    final shown = products.length > _limit ? products.sublist(0, _limit) : products;
+    final hidden = products.length - shown.length;
     return Column(
       children: [
-        for (final product in products) _row(product),
+        for (final product in shown) _row(product),
+        if (hidden > 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: OutlinedButton(
+              onPressed: () => setState(() => _limit += _pageSize),
+              child: Text('Show more ($hidden more) — or search'),
+            ),
+          ),
       ],
     );
   }

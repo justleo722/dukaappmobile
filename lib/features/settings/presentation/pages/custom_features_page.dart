@@ -1,3 +1,5 @@
+import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+import 'package:dukaapp/core/services/receipt_printer_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -567,7 +569,7 @@ class _CustomFeaturesPageState extends ConsumerState<CustomFeaturesPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Pair or connect a printer from the browser permission prompt. No manual fields required.',
+                  'Bluetooth thermal printer (58 or 80 mm). Choose it below, then print a test page.',
                   style: AppTypography.caption.copyWith(
                     fontSize: 11,
                     color: AppColors.textSecondary,
@@ -655,94 +657,121 @@ class _CustomFeaturesPageState extends ConsumerState<CustomFeaturesPage> {
     );
   }
 
+  // ── Bluetooth receipt printer (real; see ReceiptPrinterService) ──────────
+  String _printerName = '';
+  int _printerPaper = 58;
+  bool _printerBusy = false;
+  bool _printerLoaded = false;
+
+  Future<void> _loadPrinter() async {
+    final saved = await ReceiptPrinterService.savedPrinter();
+    if (mounted) setState(() { _printerName = saved.name; _printerPaper = saved.paper; _printerLoaded = true; });
+  }
+
+  void _printerToast(String text, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(text),
+      backgroundColor: error ? AppColors.danger : AppColors.success,
+    ));
+  }
+
+  Future<void> _choosePrinter() async {
+    setState(() => _printerBusy = true);
+    final printers = await ReceiptPrinterService.pairedPrinters();
+    if (!mounted) return;
+    setState(() => _printerBusy = false);
+    if (printers.isEmpty) {
+      _printerToast(ReceiptPrinterService.lastError.isNotEmpty
+          ? ReceiptPrinterService.lastError
+          : 'No paired printer. Pair it first in the phone\'s Bluetooth settings.', error: true);
+      return;
+    }
+    final picked = await showModalBottomSheet<BluetoothInfo>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          const ListTile(title: Text('Paired Bluetooth printers', style: TextStyle(fontWeight: FontWeight.w700))),
+          for (final p in printers)
+            ListTile(
+              leading: const Icon(Icons.print_rounded),
+              title: Text(p.name.isEmpty ? p.macAdress : p.name),
+              subtitle: Text(p.macAdress),
+              onTap: () => Navigator.of(ctx).pop(p),
+            ),
+        ]),
+      ),
+    );
+    if (picked == null) return;
+    await ReceiptPrinterService.savePrinter(mac: picked.macAdress, name: picked.name);
+    if (mounted) {
+      setState(() => _printerName = picked.name);
+      _printerToast('Printer saved: ${picked.name}');
+    }
+  }
+
+  Future<void> _printTest() async {
+    setState(() => _printerBusy = true);
+    final ok = await ReceiptPrinterService.printTestPage(ref.read(shopNameProvider).valueOrNull ?? 'DukaApp');
+    if (!mounted) return;
+    setState(() => _printerBusy = false);
+    _printerToast(ok ? 'Test page sent to the printer.' : ReceiptPrinterService.lastError, error: !ok);
+  }
+
   Widget _buildPrinterButtons() {
+    if (!_printerLoaded) _loadPrinter();
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _buildPrinterButton('Browser Printer', Icons.language_rounded),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _buildPrinterButton('Wireless Printer', Icons.wifi_rounded),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: _buildPrinterButton('Connect Wired/USB', Icons.usb_rounded),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _buildPrinterButton('Connect Bluetooth', Icons.bluetooth_rounded),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Printing test page...'),
-                  backgroundColor: AppColors.success,
-                ),
-              );
-            },
-            icon: const Icon(Icons.print_rounded, size: 16),
-            label: Text(
-              'Print Test Page',
+        Row(children: [
+          const Icon(Icons.bluetooth_rounded, size: 18, color: AppColors.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _printerName.isEmpty ? 'No printer chosen' : _printerName,
               style: AppTypography.bodySmall.copyWith(fontWeight: FontWeight.w600),
             ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              side: const BorderSide(color: AppColors.primary),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppConstants.radiusSM),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 10),
+          ),
+          DropdownButton<int>(
+            value: _printerPaper,
+            underline: const SizedBox(),
+            items: const [
+              DropdownMenuItem(value: 58, child: Text('58 mm')),
+              DropdownMenuItem(value: 80, child: Text('80 mm')),
+            ],
+            onChanged: (v) async {
+              if (v == null) return;
+              await ReceiptPrinterService.savePaper(v);
+              if (mounted) setState(() => _printerPaper = v);
+            },
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _printerBusy ? null : _choosePrinter,
+              icon: const Icon(Icons.bluetooth_searching_rounded, size: 16),
+              label: Text(_printerName.isEmpty ? 'Choose Bluetooth printer' : 'Change printer'),
             ),
           ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _printerBusy || _printerName.isEmpty ? null : _printTest,
+              icon: const Icon(Icons.print_rounded, size: 16),
+              label: const Text('Print Test Page'),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Text(
+          'Pair the printer once in the phone\'s Bluetooth settings, then choose it here. The choice is kept on this phone.',
+          style: AppTypography.caption.copyWith(color: AppColors.textSecondary, fontSize: 10),
         ),
       ],
     );
   }
 
-  Widget _buildPrinterButton(String label, IconData icon) {
-    return SizedBox(
-      height: 36,
-      child: OutlinedButton.icon(
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Connecting to $label...'),
-              backgroundColor: AppColors.success,
-            ),
-          );
-        },
-        icon: Icon(icon, size: 14),
-        label: Text(
-          label,
-          style: AppTypography.caption.copyWith(
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          side: const BorderSide(color: AppColors.primary),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppConstants.radiusSM),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-        ),
-      ),
-    );
-  }
 
   Widget _buildProductSection() {
     return _buildCard(

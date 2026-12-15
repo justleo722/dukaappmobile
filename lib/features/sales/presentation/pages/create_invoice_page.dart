@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dukaapp/features/auth/presentation/controllers/auth_controller.dart';
@@ -143,6 +144,7 @@ class _CreateInvoicePageState extends ConsumerState<CreateInvoicePage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _discountController.dispose();
     super.dispose();
@@ -272,6 +274,16 @@ class _CreateInvoicePageState extends ConsumerState<CreateInvoicePage> {
   }
 
   /// Products matching the search (name or barcode).
+  // Typing stays instant: filtering 1000+ products waits until typing pauses.
+  Timer? _searchDebounce;
+
+  void _onSearchChanged() {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) setState(() {});
+    });
+  }
+
   List<Map<String, dynamic>> get _filteredProducts {
     final query = _searchController.text.trim().toLowerCase();
     if (query.isEmpty) return _allProducts;
@@ -853,7 +865,7 @@ class _CreateInvoicePageState extends ConsumerState<CreateInvoicePage> {
             child: TextField(
               controller: _searchController,
               style: AppTypography.bodyMedium,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => _onSearchChanged(),
               decoration: InputDecoration(
                 hintText: 'Search Items / Scan Barcode',
                 hintStyle: AppTypography.bodyMedium.copyWith(

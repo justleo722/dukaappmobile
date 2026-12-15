@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -93,6 +94,7 @@ class _AddOrderPageState extends ConsumerState<AddOrderPage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _discountController.dispose();
     super.dispose();
@@ -193,6 +195,16 @@ class _AddOrderPageState extends ConsumerState<AddOrderPage> {
   }
 
   /// Products matching the search (name or barcode).
+  // Typing stays instant: filtering 1000+ products waits until typing pauses.
+  Timer? _searchDebounce;
+
+  void _onSearchChanged() {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) setState(() {});
+    });
+  }
+
   List<Map<String, dynamic>> get _filteredProducts {
     final query = _searchController.text.trim().toLowerCase();
     if (query.isEmpty) return _cachedAllProducts;
@@ -554,7 +566,7 @@ class _AddOrderPageState extends ConsumerState<AddOrderPage> {
           ),
           child: TextField(
             controller: _searchController,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => _onSearchChanged(),
             style: AppTypography.bodyMedium,
             decoration: InputDecoration(
               hintText: 'Search product or scan barcode',

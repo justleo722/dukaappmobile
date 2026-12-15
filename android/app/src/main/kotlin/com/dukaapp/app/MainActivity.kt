@@ -10,7 +10,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
 
-// FlutterFragmentActivity: local_auth (biometric login) refuses to run on a plain FlutterActivity.
+// FlutterFragmentActivity (kept from the removed fingerprint login; works for every plugin).
 class MainActivity : FlutterFragmentActivity() {
     private val CHANNEL = "com.example.dukaapp/downloads"
 

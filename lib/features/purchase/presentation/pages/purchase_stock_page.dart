@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1198,7 +1199,7 @@ class _PurchaseStockPageState extends ConsumerState<PurchaseStockPage> {
             child: TextField(
               controller: _searchController,
               style: AppTypography.bodyMedium,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => _onSearchChanged(),
               decoration: InputDecoration(
                 hintText: 'Search product or scan barcode',
                 hintStyle: AppTypography.bodyMedium.copyWith(color: AppColors.textHint),
@@ -1323,12 +1324,36 @@ class _PurchaseStockPageState extends ConsumerState<PurchaseStockPage> {
         ),
       );
     }
+    // Big shops: first products only; "Show more" and search reach the rest.
+    final shown = products.length > _catalogLimit ? products.sublist(0, _catalogLimit) : products;
+    final hidden = products.length - shown.length;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppConstants.paddingLG),
       child: Column(
-        children: products.map(_buildCatalogCard).toList(),
+        children: [
+          ...shown.map(_buildCatalogCard),
+          if (hidden > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: OutlinedButton(
+                onPressed: () => setState(() => _catalogLimit += 60),
+                child: Text('Show more ($hidden more) — or search'),
+              ),
+            ),
+        ],
       ),
     );
+  }
+
+  // Typing stays instant: filtering waits until typing pauses.
+  int _catalogLimit = 60;
+  Timer? _searchDebounce;
+
+  void _onSearchChanged() {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) setState(() => _catalogLimit = 60);
+    });
   }
 
   Widget _buildCatalogCard(Map<String, dynamic> product) {

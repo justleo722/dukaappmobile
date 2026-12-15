@@ -5,7 +5,6 @@ import 'package:dukaapp/app/colors.dart';
 import 'package:dukaapp/app/typography.dart';
 import 'package:dukaapp/app/constants.dart';
 import 'package:dukaapp/core/providers.dart';
-import 'package:dukaapp/core/services/biometric_service.dart';
 
 class EditProfilePage extends ConsumerStatefulWidget {
   const EditProfilePage({super.key});
@@ -27,17 +26,12 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   bool _obscureNewPassword     = true;
   bool _isLoading = true;
   bool _isSaving  = false;
-  bool _biometricAvailable = false;
-  bool _biometricEnabled = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _loadProfile();
-      final avail = await BiometricService.isAvailable();
-      final enabled = await BiometricService.isEnabled();
-      if (mounted) setState(() { _biometricAvailable = avail; _biometricEnabled = enabled; });
     });
   }
 
@@ -149,48 +143,6 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                       () => setState(() => _obscureCurrentPassword = !_obscureCurrentPassword)),
                     _passwordRow(s.newPassword, _newPasswordController, _obscureNewPassword,
                       () => setState(() => _obscureNewPassword = !_obscureNewPassword)),
-                  ]),
-                  const SizedBox(height: 16),
-                  _sectionCard(s.security, [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      child: Row(children: [
-                        Icon(Icons.fingerprint_rounded, size: 24,
-                            color: _biometricAvailable ? AppColors.primary : AppColors.textHint),
-                        const SizedBox(width: 12),
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Biometric Login', style: AppTypography.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
-                          Text(
-                            _biometricAvailable
-                                ? 'Ingia kwa kidole au uso wako'
-                                : 'Simu hii haina biometrics zilizosanidiwa',
-                            style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
-                          ),
-                        ])),
-                        Switch(
-                          value: _biometricEnabled,
-                          activeColor: AppColors.primary,
-                          onChanged: _biometricAvailable
-                              ? (v) async {
-                                  if (v) {
-                                    final ok = await BiometricService.authenticate();
-                                    if (!ok) {
-                                      if (mounted && BiometricService.lastError.isNotEmpty) {
-                                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                          content: Text(BiometricService.lastError),
-                                          backgroundColor: AppColors.danger,
-                                        ));
-                                      }
-                                      return;
-                                    }
-                                  }
-                                  await BiometricService.setEnabled(v);
-                                  if (mounted) setState(() => _biometricEnabled = v);
-                                }
-                              : null,
-                        ),
-                      ]),
-                    ),
                   ]),
                 ]),
               )),
