@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -88,10 +91,73 @@ class ReceiptPrinterService {
     await prefs.setInt(_kPaper, mm == 80 ? 80 : 58);
   }
 
+  static const _bt = MethodChannel('com.dukaapp/bluetooth');
+
+  /// Bluetooth off → show Android's "Turn on Bluetooth?" sheet. True when on.
+  static Future<bool> _bluetoothOn() async {
+    if (await PrintBluetoothThermal.bluetoothEnabled) return true;
+    try {
+      final on = await _bt.invokeMethod<bool>('enableBluetooth') ?? false;
+      if (on) await Future.delayed(const Duration(milliseconds: 800));
+      return on;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool get _isLinux => !kIsWeb && Platform.isLinux;
+
+  /// Linux has no Bluetooth plugin: thermal printers show up as device files.
+  /// USB printers are /dev/usb/lp*, USB-serial ones /dev/ttyUSB* or
+  /// /dev/ttyACM*, and a Bluetooth printer bound with `rfcomm` is /dev/rfcomm*.
+  static Future<List<BluetoothInfo>> _linuxPrinters() async {
+    final found = <BluetoothInfo>[];
+    Future<void> scan(String dir, bool Function(String) match, String label) async {
+      try {
+        await for (final e in Directory(dir).list()) {
+          final name = e.path.split('/').last;
+          if (match(name)) found.add(BluetoothInfo(name: '$label ($name)', macAdress: e.path));
+        }
+      } catch (_) {}
+    }
+    await scan('/dev/usb', (n) => n.startsWith('lp'), 'USB printer');
+    await scan('/dev', (n) => n.startsWith('rfcomm'), 'Bluetooth printer');
+    await scan('/dev', (n) => n.startsWith('ttyUSB') || n.startsWith('ttyACM'), 'Serial printer');
+    if (found.isEmpty) {
+      lastError = 'No printer found. Plug in the USB printer, or bind the Bluetooth printer with: sudo rfcomm bind 0 <printer MAC>';
+    }
+    return found;
+  }
+
+  static Future<bool> _linuxSend(List<int> bytes) async {
+    final saved = await savedPrinter();
+    if (saved.mac.isEmpty) {
+      lastError = 'Choose a printer in Shop Settings → Custom Features.';
+      return false;
+    }
+    try {
+      final raf = await File(saved.mac).open(mode: FileMode.writeOnlyAppend);
+      await raf.writeFrom(bytes);
+      await raf.flush();
+      await raf.close();
+      return true;
+    } on FileSystemException catch (e) {
+      final denied = (e.osError?.errorCode ?? 0) == 13;
+      lastError = denied
+          ? 'No permission to use ${saved.mac}. Run: sudo usermod -aG lp,dialout \$USER  then log out and in again.'
+          : 'Could not reach the printer at ${saved.mac}. Is it on and plugged in?';
+      return false;
+    } catch (e) {
+      lastError = 'Printing failed: $e';
+      return false;
+    }
+  }
+
   static Future<void> forgetPrinter() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kMac);
     await prefs.remove(_kName);
+    if (_isLinux) return;
     try {
       await PrintBluetoothThermal.disconnect;
     } catch (_) {}
@@ -100,12 +166,13 @@ class ReceiptPrinterService {
   /// Printers paired with this phone (asks for the Bluetooth permission).
   static Future<List<BluetoothInfo>> pairedPrinters() async {
     lastError = '';
+    if (_isLinux) return _linuxPrinters();
     try {
       if (!await PrintBluetoothThermal.isPermissionBluetoothGranted) {
         lastError = 'Allow Bluetooth permission for DukaApp.';
         return [];
       }
-      if (!await PrintBluetoothThermal.bluetoothEnabled) {
+      if (!await _bluetoothOn()) {
         lastError = 'Turn on Bluetooth.';
         return [];
       }
@@ -126,7 +193,7 @@ class ReceiptPrinterService {
       lastError = 'Allow Bluetooth permission for DukaApp.';
       return false;
     }
-    if (!await PrintBluetoothThermal.bluetoothEnabled) {
+    if (!await _bluetoothOn()) {
       lastError = 'Turn on Bluetooth.';
       return false;
     }
@@ -138,9 +205,18 @@ class ReceiptPrinterService {
 
   static Future<bool> _send(List<int> bytes) async {
     lastError = '';
+    if (_isLinux) return _linuxSend(bytes);
     try {
       if (!await _ensureConnected()) return false;
-      final ok = await PrintBluetoothThermal.writeBytes(bytes);
+      var ok = await PrintBluetoothThermal.writeBytes(bytes);
+      if (!ok) {
+        // A stale link (printer switched off/on) reports connected but drops
+        // the bytes: reconnect once and retry.
+        try {
+          await PrintBluetoothThermal.disconnect;
+        } catch (_) {}
+        if (await _ensureConnected()) ok = await PrintBluetoothThermal.writeBytes(bytes);
+      }
       if (!ok) lastError = 'The printer did not take the receipt. Try again.';
       return ok;
     } catch (e) {
@@ -170,6 +246,15 @@ class ReceiptPrinterService {
   static String _qty(double q) => q.round() == q ? q.round().toString() : q.toStringAsFixed(2);
 
   static Future<bool> printReceipt(ReceiptData r) async {
+    try {
+      return await _send(await _receiptBytes(r));
+    } catch (e) {
+      lastError = 'Printing failed: $e';
+      return false;
+    }
+  }
+
+  static Future<List<int>> _receiptBytes(ReceiptData r) async {
     final g = await _generator();
     final b = <int>[];
     b.addAll(g.reset());
@@ -224,10 +309,19 @@ class ReceiptPrinterService {
     b.addAll(g.text('Powered by DukaApp', styles: const PosStyles(align: PosAlign.center)));
     b.addAll(g.feed(3));
     b.addAll(g.cut());
-    return _send(b);
+    return b;
   }
 
   static Future<bool> printTestPage(String shopName) async {
+    try {
+      return await _send(await _testBytes(shopName));
+    } catch (e) {
+      lastError = 'Printing failed: $e';
+      return false;
+    }
+  }
+
+  static Future<List<int>> _testBytes(String shopName) async {
     final saved = await savedPrinter();
     final g = await _generator();
     final b = <int>[];
@@ -240,6 +334,6 @@ class ReceiptPrinterService {
     b.addAll(g.text('If you can read this, printing works.'));
     b.addAll(g.feed(3));
     b.addAll(g.cut());
-    return _send(b);
+    return b;
   }
 }

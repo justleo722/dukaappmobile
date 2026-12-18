@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:dukaapp/core/services/receipt_printer_service.dart';
 import 'package:flutter/material.dart';
@@ -690,7 +691,7 @@ class _CustomFeaturesPageState extends ConsumerState<CustomFeaturesPage> {
       context: context,
       builder: (ctx) => SafeArea(
         child: ListView(shrinkWrap: true, children: [
-          const ListTile(title: Text('Paired Bluetooth printers', style: TextStyle(fontWeight: FontWeight.w700))),
+          ListTile(title: Text(Platform.isLinux ? 'Printers on this computer' : 'Paired Bluetooth printers', style: TextStyle(fontWeight: FontWeight.w700))),
           for (final p in printers)
             ListTile(
               leading: const Icon(Icons.print_rounded),
@@ -710,6 +711,12 @@ class _CustomFeaturesPageState extends ConsumerState<CustomFeaturesPage> {
   }
 
   Future<void> _printTest() async {
+    // No printer chosen yet: turn Bluetooth on and pick one first.
+    if ((await ReceiptPrinterService.savedPrinter()).mac.isEmpty) {
+      await _choosePrinter();
+      if ((await ReceiptPrinterService.savedPrinter()).mac.isEmpty) return;
+    }
+    if (!mounted) return;
     setState(() => _printerBusy = true);
     final ok = await ReceiptPrinterService.printTestPage(ref.read(shopNameProvider).valueOrNull ?? 'DukaApp');
     if (!mounted) return;
