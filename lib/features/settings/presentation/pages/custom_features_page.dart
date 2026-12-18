@@ -710,6 +710,25 @@ class _CustomFeaturesPageState extends ConsumerState<CustomFeaturesPage> {
     }
   }
 
+  Future<void> _removePrinter() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove printer?'),
+        content: Text('$_printerName will no longer be used for receipts on this device.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    await ReceiptPrinterService.forgetPrinter();
+    if (!mounted) return;
+    setState(() => _printerName = '');
+    _printerToast('Printer removed.');
+  }
+
   Future<void> _printTest() async {
     // No printer chosen yet: turn Bluetooth on and pick one first.
     if ((await ReceiptPrinterService.savedPrinter()).mac.isEmpty) {
@@ -738,6 +757,13 @@ class _CustomFeaturesPageState extends ConsumerState<CustomFeaturesPage> {
               style: AppTypography.bodySmall.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
+          if (_printerName.isNotEmpty)
+            IconButton(
+              tooltip: 'Remove printer',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.danger),
+              onPressed: _printerBusy ? null : _removePrinter,
+            ),
           DropdownButton<int>(
             value: _printerPaper,
             underline: const SizedBox(),

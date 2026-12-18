@@ -197,7 +197,12 @@ class ReceiptPrinterService {
       lastError = 'Turn on Bluetooth.';
       return false;
     }
-    if (await PrintBluetoothThermal.connectionStatus) return true;
+    // Always open a fresh link: an old socket can still "accept" bytes after
+    // the printer dropped it, so the app says sent but nothing prints.
+    try {
+      await PrintBluetoothThermal.disconnect;
+    } catch (_) {}
+    await Future.delayed(const Duration(milliseconds: 300));
     final ok = await PrintBluetoothThermal.connect(macPrinterAddress: saved.mac);
     if (!ok) lastError = 'Could not connect to ${saved.name.isEmpty ? 'the printer' : saved.name}. Is it on?';
     return ok;
@@ -209,6 +214,8 @@ class ReceiptPrinterService {
     try {
       if (!await _ensureConnected()) return false;
       var ok = await PrintBluetoothThermal.writeBytes(bytes);
+      // Give the printer time to take the bytes before anything else runs.
+      if (ok) await Future.delayed(const Duration(milliseconds: 1200));
       if (!ok) {
         // A stale link (printer switched off/on) reports connected but drops
         // the bytes: reconnect once and retry.
@@ -324,7 +331,9 @@ class ReceiptPrinterService {
   static Future<List<int>> _testBytes(String shopName) async {
     final saved = await savedPrinter();
     final g = await _generator();
-    final b = <int>[];
+    // Plain text first (no printer commands): if this line prints but the rest
+    // does not, the printer is not ESC/POS (e.g. a TSPL label printer).
+    final b = <int>[...'PLAIN TEXT TEST OK\n\n'.codeUnits];
     b.addAll(g.reset());
     b.addAll(g.text(_a(shopName), styles: const PosStyles(align: PosAlign.center, bold: true, height: PosTextSize.size2)));
     b.addAll(g.text('Printer test page', styles: const PosStyles(align: PosAlign.center)));

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:dukaapp/core/l10n/strings_en.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,7 +35,7 @@ class _SummaryCarouselState extends ConsumerState<SummaryCarousel> {
   @override
   void initState() {
     super.initState();
-    _cards = _buildCards(ShopConfig.defaults, null);
+    _cards = _buildCards(ref.read(shopConfigProvider).valueOrNull ?? ShopConfig.defaults, ref.read(stringsProvider));
     final initialPage = (_cards.length * (_infiniteMultiplier ~/ 2));
     _pageController = PageController(viewportFraction: 0.48, initialPage: initialPage);
     _startAutoScroll();
@@ -57,7 +58,8 @@ class _SummaryCarouselState extends ConsumerState<SummaryCarousel> {
 
     // Full figures with thousands separators (50,000 — not 50K).
     String money(double v) => '$cur ${NumberFormat('#,##0').format(v.round())}';
-    String orders(double v) => '${v.toStringAsFixed(0)} Orders';
+    final t = s ?? EnStrings();
+    String orders(double v) => t.dashOrdersCount(v.toStringAsFixed(0));
 
     final cards = <Map<String, dynamic>>[];
 
@@ -65,7 +67,7 @@ class _SummaryCarouselState extends ConsumerState<SummaryCarousel> {
       cards.add({
         'title': s?.todaySales ?? 'Today Sales',
         'value': money(d.todaySales),
-        'description': d.todaySales > 0 ? 'This month: ${money(d.thisMonthSales)}' : 'No sales today',
+        'description': d.todaySales > 0 ? t.dashThisMonth(money(d.thisMonthSales)) : t.dashNoSalesToday,
         'icon': Icons.point_of_sale_rounded,
         'color': const Color(0xFF2563EB),
         'bgColor': const Color(0xFFEBF2FF),
@@ -78,7 +80,7 @@ class _SummaryCarouselState extends ConsumerState<SummaryCarousel> {
         cards.add({
           'title': s?.todayProfit ?? 'Today Profit',
           'value': money(d.todayProfit),
-          'description': d.todayProfit > 0 ? 'This month: ${money(d.thisMonthProfit)}' : 'No profit recorded',
+          'description': d.todayProfit > 0 ? t.dashThisMonth(money(d.thisMonthProfit)) : t.dashNoProfit,
           'icon': Icons.trending_up_rounded,
           'color': const Color(0xFF22C55E),
           'bgColor': const Color(0xFFE8FAF0),
@@ -89,7 +91,7 @@ class _SummaryCarouselState extends ConsumerState<SummaryCarousel> {
         cards.add({
           'title': s?.todayExpense ?? 'Today Expense',
           'value': money(d.todayExpense),
-          'description': d.todayExpense > 0 ? 'This month: ${money(d.thisMonthExpense)}' : 'No expenses today',
+          'description': d.todayExpense > 0 ? t.dashThisMonth(money(d.thisMonthExpense)) : t.dashNoExpensesToday,
           'icon': Icons.receipt_long_rounded,
           'color': const Color(0xFFEF4444),
           'bgColor': const Color(0xFFFEE8E8),
@@ -103,7 +105,7 @@ class _SummaryCarouselState extends ConsumerState<SummaryCarousel> {
         'title': s?.todayStockIn ?? 'Today Stock In',
         // today_stockin is SUM(bp × quantity), i.e. a TZS value, not an item count.
         'value': money(d.todayStockin),
-        'description': d.todayStockin > 0 ? 'This month: ${money(d.thisMonthStockin)}' : 'No stock added',
+        'description': d.todayStockin > 0 ? t.dashThisMonth(money(d.thisMonthStockin)) : t.dashNoStockAdded,
         'icon': Icons.inventory_2_rounded,
         'color': const Color(0xFFFF7A00),
         'bgColor': const Color(0xFFFFF0E0),
@@ -116,7 +118,7 @@ class _SummaryCarouselState extends ConsumerState<SummaryCarousel> {
         cards.add({
           'title': s?.toReceive ?? 'To Receive',
           'value': money(d.todayCredit),
-          'description': d.todayCredit > 0 ? 'Pending deliveries' : 'No pending receives',
+          'description': d.todayCredit > 0 ? t.dashPendingDeliveries : t.dashNoPendingReceives,
           'icon': Icons.download_rounded,
           'color': const Color(0xFF9333EA),
           'bgColor': const Color(0xFFF3E8FF),
@@ -127,7 +129,7 @@ class _SummaryCarouselState extends ConsumerState<SummaryCarousel> {
         cards.add({
           'title': s?.toPay ?? 'To Pay',
           'value': money(d.todayTopay),
-          'description': d.todayTopay > 0 ? 'Pending payments' : 'No pending payments',
+          'description': d.todayTopay > 0 ? t.dashPendingPayments : t.dashNoPendingPayments,
           'icon': Icons.upload_rounded,
           'color': const Color(0xFFF59E0B),
           'bgColor': const Color(0xFFFFF8E1),
@@ -140,7 +142,7 @@ class _SummaryCarouselState extends ConsumerState<SummaryCarousel> {
       cards.add({
         'title': s?.todayOrders ?? 'Today Orders',
         'value': orders(d.todayOrders),
-        'description': d.todayOrders > 0 ? 'Active orders today' : 'No orders today',
+        'description': d.todayOrders > 0 ? t.dashActiveOrders : t.dashNoOrdersToday,
         'icon': Icons.shopping_bag_rounded,
         'color': const Color(0xFF3B82F6),
         'bgColor': const Color(0xFFEBF5FF),

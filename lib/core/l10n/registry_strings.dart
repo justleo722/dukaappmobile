@@ -557,6 +557,28 @@ class RegistryStrings extends AppStrings {
   @override String get selectStatus => _t('selectStatus', _fallback.selectStatus);
   @override String get orderedProducts => _t('orderedProducts', _fallback.orderedProducts);
   @override String get paymentAccount => _t('paymentAccount', _fallback.paymentAccount);
+  @override String get dashNoSalesToday => _t('dashNoSalesToday', _fallback.dashNoSalesToday);
+  @override String get dashNoProfit => _t('dashNoProfit', _fallback.dashNoProfit);
+  @override String get dashNoExpensesToday => _t('dashNoExpensesToday', _fallback.dashNoExpensesToday);
+  @override String get dashNoStockAdded => _t('dashNoStockAdded', _fallback.dashNoStockAdded);
+  @override String get dashPendingDeliveries => _t('dashPendingDeliveries', _fallback.dashPendingDeliveries);
+  @override String get dashNoPendingReceives => _t('dashNoPendingReceives', _fallback.dashNoPendingReceives);
+  @override String get dashPendingPayments => _t('dashPendingPayments', _fallback.dashPendingPayments);
+  @override String get dashNoPendingPayments => _t('dashNoPendingPayments', _fallback.dashNoPendingPayments);
+  @override String get dashActiveOrders => _t('dashActiveOrders', _fallback.dashActiveOrders);
+  @override String get dashNoOrdersToday => _t('dashNoOrdersToday', _fallback.dashNoOrdersToday);
+  @override String get dashDescAddProduct => _t('dashDescAddProduct', _fallback.dashDescAddProduct);
+  @override String get dashDescAddSale => _t('dashDescAddSale', _fallback.dashDescAddSale);
+  @override String get dashDescPurchase => _t('dashDescPurchase', _fallback.dashDescPurchase);
+  @override String get dashDescProfit => _t('dashDescProfit', _fallback.dashDescProfit);
+  @override String get dashDescCashflow => _t('dashDescCashflow', _fallback.dashDescCashflow);
+  @override String get dashDescStaff => _t('dashDescStaff', _fallback.dashDescStaff);
+  @override String get dashDescManufacturing => _t('dashDescManufacturing', _fallback.dashDescManufacturing);
+  @override String get dashDescOnlineShop => _t('dashDescOnlineShop', _fallback.dashDescOnlineShop);
+  @override String get dashDescMicrofinance => _t('dashDescMicrofinance', _fallback.dashDescMicrofinance);
+  @override String get dashDescShopSettings => _t('dashDescShopSettings', _fallback.dashDescShopSettings);
+  @override String get dashDescRenew => _t('dashDescRenew', _fallback.dashDescRenew);
+  @override String get dashLoadFailed => _t('dashLoadFailed', _fallback.dashLoadFailed);
   @override String deletedItemName(String name) => _f('deletedItemName', {'name': name}, _fallback.deletedItemName(name));
   @override String deletedMaterialConfirm(String name) => _f('deletedMaterialConfirm', {'name': name}, _fallback.deletedMaterialConfirm(name));
   @override String deletedProductConfirm(String name) => _f('deletedProductConfirm', {'name': name}, _fallback.deletedProductConfirm(name));
@@ -607,4 +629,6 @@ class RegistryStrings extends AppStrings {
   @override String balanceTzs(String amount) => _f('balanceTzs', {'amount': amount}, _fallback.balanceTzs(amount));
   @override String totalAmountTzs(String amount) => _f('totalAmountTzs', {'amount': amount}, _fallback.totalAmountTzs(amount));
   @override String paidTzs(String amount) => _f('paidTzs', {'amount': amount}, _fallback.paidTzs(amount));
+  @override String dashThisMonth(String amount) => _f('dashThisMonth', {'amount': amount}, _fallback.dashThisMonth(amount));
+  @override String dashOrdersCount(String count) => _f('dashOrdersCount', {'count': count}, _fallback.dashOrdersCount(count));
 }

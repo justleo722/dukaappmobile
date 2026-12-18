@@ -651,4 +651,30 @@ class EnStrings extends AppStrings {
   @override String balanceTzs(String amount) => 'Balance: TZS $amount';
   @override String totalAmountTzs(String amount) => 'Total Amount: TZS $amount';
   @override String paidTzs(String amount) => 'Paid: TZS $amount';
+
+  // ── Dashboard
+  @override String get dashNoSalesToday => 'No sales today';
+  @override String get dashNoProfit => 'No profit recorded';
+  @override String get dashNoExpensesToday => 'No expenses today';
+  @override String get dashNoStockAdded => 'No stock added';
+  @override String get dashPendingDeliveries => 'Pending deliveries';
+  @override String get dashNoPendingReceives => 'No pending receives';
+  @override String get dashPendingPayments => 'Pending payments';
+  @override String get dashNoPendingPayments => 'No pending payments';
+  @override String get dashActiveOrders => 'Active orders today';
+  @override String get dashNoOrdersToday => 'No orders today';
+  @override String get dashDescAddProduct => 'Manage products and inventory.';
+  @override String get dashDescAddSale => 'Create new sales and invoices.';
+  @override String get dashDescPurchase => 'Manage purchases and stock.';
+  @override String get dashDescProfit => 'View profit and expenses.';
+  @override String get dashDescCashflow => 'Manage cash movement.';
+  @override String get dashDescStaff => 'Manage users and permissions.';
+  @override String get dashDescManufacturing => 'Manage recipes and production.';
+  @override String get dashDescOnlineShop => 'Manage online products.';
+  @override String get dashDescMicrofinance => 'Loan and repayment management.';
+  @override String get dashDescShopSettings => 'Configure your business.';
+  @override String get dashDescRenew => 'Renew your subscription.';
+  @override String get dashLoadFailed => 'Could not load data';
+  @override String dashThisMonth(String amount) => 'This month: $amount';
+  @override String dashOrdersCount(String count) => '$count Orders';
 }

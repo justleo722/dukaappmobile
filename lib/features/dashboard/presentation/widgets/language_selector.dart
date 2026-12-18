@@ -12,8 +12,8 @@ class LanguageSelector extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = ref.watch(localeProvider);
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 140),
+    return SizedBox(
+      width: 132,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
@@ -24,11 +24,11 @@ class LanguageSelector extends ConsumerWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.language_rounded, size: 16, color: AppColors.textSecondary),
           const SizedBox(width: 6),
-          Flexible(child: DropdownButtonHideUnderline(
+          Expanded(child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
             value: L10nStore.languages.containsKey(locale) ? locale : 'en',
             isDense: true,
-            isExpanded: false,
+            isExpanded: true,
             icon: const Icon(
               Icons.keyboard_arrow_down_rounded,
               size: 16,
@@ -54,7 +54,7 @@ class LanguageSelector extends ConsumerWidget {
             )).toList(),
             // Every language shipped in assets/l10n.
             items: L10nStore.languages.entries
-                .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+                .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, maxLines: 1, overflow: TextOverflow.ellipsis)))
                 .toList(),
             onChanged: (value) {
               if (value != null) {

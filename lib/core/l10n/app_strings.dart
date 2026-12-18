@@ -696,4 +696,30 @@ abstract class AppStrings {
   String balanceTzs(String amount);
   String totalAmountTzs(String amount);
   String paidTzs(String amount);
+
+  // ── Dashboard
+  String get dashNoSalesToday;
+  String get dashNoProfit;
+  String get dashNoExpensesToday;
+  String get dashNoStockAdded;
+  String get dashPendingDeliveries;
+  String get dashNoPendingReceives;
+  String get dashPendingPayments;
+  String get dashNoPendingPayments;
+  String get dashActiveOrders;
+  String get dashNoOrdersToday;
+  String get dashDescAddProduct;
+  String get dashDescAddSale;
+  String get dashDescPurchase;
+  String get dashDescProfit;
+  String get dashDescCashflow;
+  String get dashDescStaff;
+  String get dashDescManufacturing;
+  String get dashDescOnlineShop;
+  String get dashDescMicrofinance;
+  String get dashDescShopSettings;
+  String get dashDescRenew;
+  String get dashLoadFailed;
+  String dashThisMonth(String amount);
+  String dashOrdersCount(String count);
 }
