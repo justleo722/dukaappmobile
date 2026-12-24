@@ -779,9 +779,9 @@ class _AddSalePageState extends ConsumerState<AddSalePage> {
                 : (res['message']?.toString() ?? s.failedToSaveSale)),
         backgroundColor: res['offline'] == true ? const Color(0xFFD97706) : (ok ? AppColors.success : AppColors.danger),
       ));
+      // Print on Save: receipt straight to the Bluetooth printer (offline sales too).
+      if (ok || res['offline'] == true) _printReceiptIfOn(res);
       if (ok) {
-        // Print on Save: receipt straight to the Bluetooth printer.
-        _printReceiptIfOn(res);
         // Refresh sales list and stock so real-time data shows immediately
         ref.read(salesProvider.notifier).refresh();
         ref.read(stockProvider.notifier).refresh();
